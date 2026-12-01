@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sezzle Calculator — static preview</title>
+<!--
+  Scripted demo of the Sezzle calculator UI, generated from the real
+  App.css and the exact component markup (App.tsx / Display / Keypad /
+  Tape / StatusPill). A small JavaScript replay performs a real
+  interaction — typing 0.1 + 0.2 = (exact 0.3 on the tape), then
+  7 x 8 = 56 — driven frame by frame through window.__show(i), so a
+  screen recorder can capture it as a GIF. No backend, no network:
+  the replay computes with exact BigInt decimals, mirroring the
+  backend's Decimal arithmetic. This is a scripted walkthrough of the
+  real UI, NOT a recording of the live running app (the dev VM's
+  Chromium cannot load the live app — loopback navigation is blocked).
+-->
+<style>
+/* "Modern ledger" — a clean, paper-and-ink calculator (plan §9). */
+
+:root {
+  --paper: #f4f1ea;
+  --card: #ffffff;
+  --ink: #111827;
+  --ink-soft: #6b7280;
+  --display-expression: #9ca3af;
+  --display-digit: #f9fafb;
+  --tape-paper: #fffdf5;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --operator-key: #e9e5d8;
+  --operator-key-hover: #e0dac7;
+  --key-shadow:
+    5px 5px 10px rgba(17, 24, 39, 0.08),
+    -5px -5px 10px #ffffff;
+  --key-shadow-pressed:
+    inset 3px 3px 6px rgba(17, 24, 39, 0.1),
+    inset -3px -3px 6px #ffffff;
+  --key-shadow-accent:
+    5px 5px 10px rgba(79, 70, 229, 0.3),
+    -5px -5px 10px rgba(255, 255, 255, 0.7);
+  --key-shadow-accent-pressed:
+    inset 3px 3px 6px rgba(0, 0, 0, 0.2),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.25);
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --ok: #15803d;
+  --ok-bg: #f0fdf4;
+  --offline: #b91c1c;
+  --offline-bg: #fef2f2;
+  --checking: #6b7280;
+  --checking-bg: #f3f4f6;
+  --border: #e7e2d6;
+  --shadow: 0 10px 25px -12px rgba(17, 24, 39, 0.25);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.app {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+}
+
+.app-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.app-subtitle {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}
+
+.app-footer {
+  margin-top: 20px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* Status pill */
+.status-pill {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.status-online {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.status-offline {
+  color: var(--offline);
+  background: var(--offline-bg);
+}
+
+.status-checking {
+  color: var(--checking);
+  background: var(--checking-bg);
+}
+
+/* Two-column layout: calculator left, tape right (≥900px). */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 420px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 899px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Calculator card */
+.calculator-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 16px;
+}
+
+/* Display 1 */
+.display {
+  background: var(--ink);
+  border-radius: 8px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  min-height: 108px;
+}
+
+.display-expression {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  color: var(--display-expression);
+  min-height: 1.4em;
+  overflow-wrap: anywhere;
+}
+
+.display-value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  /* Scales down on narrow screens so long results stay readable. */
+  font-size: clamp(1.4rem, 7vw, 2.4rem);
+  line-height: 1.15;
+  color: var(--display-digit);
+  overflow-wrap: anywhere;
+}
+
+.display-error {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: #fca5a5;
+}
+
+/* Keypad — subtle neumorphism: the keys sit on the paper background
+   with soft dual shadows (light from the top-left, darker from the
+   bottom-right), so they look gently raised — 3D, but barely there.
+   Pressing a key swaps the shadows for inset ones, so it looks
+   pushed in. Palette, layout and the two displays are unchanged. */
+.keypad {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.keypad-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.keypad-utility {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.key {
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  font-family: var(--sans);
+  font-size: 1.25rem;
+  cursor: pointer;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--key-shadow);
+}
+
+.key:hover {
+  background: #efece2;
+}
+
+.key:active {
+  box-shadow: var(--key-shadow-pressed);
+}
+
+.key-digit {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.key-operator,
+.key-function {
+  background: var(--operator-key);
+}
+
+.key-operator:hover,
+.key-function:hover {
+  background: var(--operator-key-hover);
+}
+
+.key-equals {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: var(--key-shadow-accent);
+}
+
+.key-equals:hover {
+  background: var(--accent-hover);
+}
+
+.key-equals:active {
+  box-shadow: var(--key-shadow-accent-pressed);
+}
+
+.key-equals:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.key-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* Tape (Display 2) */
+.tape {
+  background: var(--tape-paper);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  max-height: 640px;
+}
+
+.tape-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tape-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.tape-count {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.tape-notice {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.tape-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tape-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #e5e0d0;
+}
+
+.tape-entry:last-child {
+  border-bottom: none;
+}
+
+.tape-expression,
+.tape-result {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tape-expression:hover,
+.tape-result:hover {
+  text-decoration: underline;
+}
+
+.tape-result {
+  font-weight: 700;
+}
+
+.tape-time {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.tape-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
+}
+
+/* The running total is a button: click it to copy the exact total. */
+.tape-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.tape-total:hover strong {
+  text-decoration: underline;
+}
+
+.tape-total:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tape-total:disabled:hover strong {
+  text-decoration: none;
+}
+
+.tape-total strong {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tape-total.copied strong {
+  color: var(--ok);
+  text-decoration: none;
+}
+
+.tape-copy-icon {
+  flex-shrink: 0;
+  color: var(--ink-soft);
+}
+
+.tape-clear {
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.tape-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Responsive: the layout stacks under 900px (see .layout above).
+   These rules keep small screens usable without changing the design:
+   - the header wraps instead of squeezing the status pill;
+   - the tape footer wraps so the Clear button drops below a long total;
+   - card/display padding shrinks slightly so the keypad keeps room;
+   - keys stay 48px tall at every width. */
+.app-header {
+  flex-wrap: wrap;
+}
+
+.tape-footer {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .app {
+    padding: 16px 12px 24px;
+  }
+
+  .app-header h1 {
+    font-size: 1.35rem;
+  }
+
+  .calculator-card {
+    padding: 12px;
+  }
+
+  .display {
+    padding: 12px 14px;
+    min-height: 96px;
+  }
+
+  .key {
+    font-size: 1.15rem;
+  }
+}
+
+/* Pressed-key state used by the scripted replay (same shadows as :active). */
+.key.key-pressed {
+  box-shadow: var(--key-shadow-pressed);
+}
+
+.key-equals.key-pressed {
+  box-shadow: var(--key-shadow-accent-pressed);
+}
+
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div>
+        <h1>Sezzle Calculator</h1>
+        <p class="app-subtitle">Exact decimal arithmetic, with a paper tape.</p>
+      </div>
+      <span class="status-pill status-online">Backend online</span>
+    </header>
+
+    <main class="layout">
+      <section class="calculator-card" aria-label="Calculator">
+        <div class="display" role="status" aria-live="polite">
+          <div class="display-expression" id="display-expression">&nbsp;</div>
+          <div class="display-value" id="display-value">0</div>
+        </div>
+        <div class="keypad">
+          <div class="keypad-row keypad-utility" role="group" aria-label="Functions">
+            <button type="button" class="key key-function" aria-label="Power">xʸ</button>
+            <button type="button" class="key key-function" aria-label="Square root">√</button>
+            <button type="button" class="key key-function" aria-label="Percentage">%</button>
+            <button type="button" class="key key-danger" aria-label="Clear">C</button>
+            <button type="button" class="key key-function" aria-label="Backspace">⌫</button>
+          </div>
+          <div class="keypad-row" role="group">
+            <button type="button" class="key key-digit">7</button>
+            <button type="button" class="key key-digit">8</button>
+            <button type="button" class="key key-digit">9</button>
+            <button type="button" class="key key-operator" aria-label="Divide">÷</button>
+          </div>
+          <div class="keypad-row" role="group">
+            <button type="button" class="key key-digit">4</button>
+            <button type="button" class="key key-digit">5</button>
+            <button type="button" class="key key-digit">6</button>
+            <button type="button" class="key key-operator" aria-label="Multiply">×</button>
+          </div>
+          <div class="keypad-row" role="group">
+            <button type="button" class="key key-digit">1</button>
+            <button type="button" class="key key-digit">2</button>
+            <button type="button" class="key key-digit">3</button>
+            <button type="button" class="key key-operator" aria-label="Subtract">−</button>
+          </div>
+          <div class="keypad-row" role="group">
+            <button type="button" class="key key-digit">0</button>
+            <button type="button" class="key key-digit" aria-label="Decimal point">.</button>
+            <button type="button" class="key key-equals" aria-label="Equals">=</button>
+            <button type="button" class="key key-operator" aria-label="Add">+</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="tape" aria-label="Paper tape">
+        <header class="tape-header">
+          <h2>Paper tape</h2>
+          <span class="tape-count" id="tape-count">0 entries</span>
+        </header>
+        <ol class="tape-list" id="tape-list"></ol>
+        <p class="tape-notice" id="tape-empty-notice">No calculations yet — your tape will appear here.</p>
+        <footer class="tape-footer">
+          <button type="button" class="tape-total" id="tape-total" title="Copiar total exacto" aria-label="Copiar total exacto" disabled>
+            Running total: <strong id="tape-total-value">0</strong><svg class="tape-copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+          </button>
+          <button type="button" class="tape-clear" id="tape-clear" disabled>Clear tape</button>
+        </footer>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Backend: FastAPI + Decimal · History saved as JSONL · Results are exact — 0.1 + 0.2 = 0.3</p>
+    </footer>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* Exact decimal arithmetic on strings (BigInt), mirroring the
+     backend's Decimal module: 0.1 + 0.2 is exactly 0.3 here, never
+     0.30000000000000004. */
+  function decParts(s) {
+    const neg = s.charAt(0) === '-';
+    const t = neg ? s.slice(1) : s;
+    const parts = t.split('.');
+    return { neg: neg, int: BigInt(parts[0] + (parts[1] || '')), scale: (parts[1] || '').length };
+  }
+  function decToString(neg, int, scale) {
+    let d = int.toString();
+    while (d.length <= scale) d = '0' + d;
+    if (scale > 0) d = d.slice(0, d.length - scale) + '.' + d.slice(d.length - scale);
+    d = d.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    d = d.replace(/^(-?)0+(?=\d)/, '$1');
+    if (d === '' || d === '-0' || d === '-') d = '0';
+    return (neg && d !== '0' ? '-' : '') + d;
+  }
+  function decAdd(a, b) {
+    const A = decParts(a), B = decParts(b);
+    const scale = Math.max(A.scale, B.scale);
+    const ai = A.int * (10n ** BigInt(scale - A.scale)) * (A.neg ? -1n : 1n);
+    const bi = B.int * (10n ** BigInt(scale - B.scale)) * (B.neg ? -1n : 1n);
+    const sum = ai + bi;
+    return decToString(sum < 0n, sum < 0n ? -sum : sum, scale);
+  }
+  function decMul(a, b) {
+    const A = decParts(a), B = decParts(b);
+    return decToString(A.neg !== B.neg, A.int * B.int, A.scale + B.scale);
+  }
+  function formatDecimal(s) {
+    const parts = s.split('.');
+    const grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.length > 1 ? grouped + '.' + parts[1] : grouped;
+  }
+
+  /* State machine: the same rules as useCalculator (subset used here). */
+  var SYM = { add: '+', subtract: '\u2212', multiply: '\u00d7', divide: '\u00f7', power: '^', sqrt: '\u221a', percentage: '%' };
+  var TIMES = ['23:41', '23:42']; // fixed, so every capture is identical
+  var S = { entry: '', stored: null, op: null, result: null, lastExpr: null, tape: [] };
+
+  function buildExpr(op, a, b) {
+    return b === '' ? a + ' ' + SYM[op] : a + ' ' + SYM[op] + ' ' + b;
+  }
+  function inputDigit(d) {
+    if (S.result !== null) {
+      S.result = null; S.stored = null; S.lastExpr = null;
+      S.entry = d === '.' ? '0.' : d;
+      return;
+    }
+    S.lastExpr = null;
+    if (d === '.') {
+      if (S.entry.indexOf('.') !== -1) return;
+      S.entry = S.entry === '' ? '0.' : S.entry + '.';
+      return;
+    }
+    if (S.entry === '0') { S.entry = d; return; }
+    if (S.entry.length >= 28) return;
+    S.entry += d;
+  }
+  function inputOp(op) {
+    if (S.entry !== '') {
+      S.stored = S.entry; S.entry = ''; S.op = op;
+      S.result = null; S.lastExpr = null;
+      return;
+    }
+    if (S.stored !== null) { S.op = op; S.result = null; S.lastExpr = null; }
+  }
+  function computeNow() {
+    var a = S.stored, b = S.entry, op = S.op;
+    var r = op === 'add' ? decAdd(a, b) : op === 'multiply' ? decMul(a, b) : null;
+    S.result = r; S.stored = r; S.entry = ''; S.op = null;
+    S.lastExpr = a + ' ' + SYM[op] + ' ' + b + ' = ' + r;
+    S.tape.unshift({ expr: a + ' ' + SYM[op] + ' ' + b, result: r, time: TIMES[S.tape.length] || '23:42' });
+  }
+  function snapshot(pressed, loading) {
+    var expr = (S.op !== null && S.stored !== null)
+      ? buildExpr(S.op, S.stored, S.entry)
+      : (S.lastExpr !== null ? S.lastExpr : S.entry);
+    var value = S.entry !== '' ? S.entry : (S.result !== null ? S.result : (S.stored !== null ? S.stored : '0'));
+    var total = S.tape.reduce(function (acc, e) { return decAdd(acc, e.result); }, '0');
+    return {
+      expr: expr, value: value, pressed: pressed || null, loading: !!loading,
+      tape: S.tape.map(function (e) { return { expr: e.expr, result: e.result, time: e.time }; }),
+      total: total, count: S.tape.length
+    };
+  }
+
+  /* Timeline: 10 fps. Each key press is 2 frames (pressed, released);
+     '=' adds a loading frame (the real app awaits the backend), then
+     the result frame. */
+  var ACTIONS = [
+    { t: 'hold', n: 6 },
+    { t: 'key', k: '0' }, { t: 'key', k: '.' }, { t: 'key', k: '1' }, { t: 'key', k: 'add' },
+    { t: 'key', k: '0' }, { t: 'key', k: '.' }, { t: 'key', k: '2' },
+    { t: 'key', k: 'equals' }, { t: 'loading' }, { t: 'go' },
+    { t: 'hold', n: 5 },
+    { t: 'key', k: '7' }, { t: 'key', k: 'multiply' },
+    { t: 'key', k: '8' },
+    { t: 'key', k: 'equals' }, { t: 'loading' }, { t: 'go' },
+    { t: 'hold', n: 30 }
+  ];
+  var FRAMES = [];
+  ACTIONS.forEach(function (a) {
+    if (a.t === 'hold') {
+      for (var i = 0; i < a.n; i++) FRAMES.push(snapshot(null, false));
+    } else if (a.t === 'key') {
+      if (a.k === 'equals') {
+        FRAMES.push(snapshot('equals', false));
+        FRAMES.push(snapshot(null, false));
+      } else if (a.k === 'add' || a.k === 'multiply') {
+        inputOp(a.k);
+        FRAMES.push(snapshot(a.k, false));
+        FRAMES.push(snapshot(null, false));
+      } else {
+        inputDigit(a.k);
+        FRAMES.push(snapshot(a.k, false));
+        FRAMES.push(snapshot(null, false));
+      }
+    } else if (a.t === 'loading') {
+      FRAMES.push(snapshot(null, true));
+    } else if (a.t === 'go') {
+      computeNow();
+      FRAMES.push(snapshot(null, false));
+    }
+  });
+
+  /* Key lookup: digits by their text, the rest by aria-label. */
+  var KEY_LABEL = {
+    '0': '0', '1': '1', '2': '2', '3': '3', '4': '4', '5': '5',
+    '6': '6', '7': '7', '8': '8', '9': '9',
+    '.': 'Decimal point', add: 'Add', subtract: 'Subtract',
+    multiply: 'Multiply', divide: 'Divide', equals: 'Equals'
+  };
+  var keyButtons = {};
+  Array.prototype.forEach.call(document.querySelectorAll('.key'), function (btn) {
+    var label = btn.getAttribute('aria-label') || btn.textContent.trim();
+    keyButtons[label] = btn;
+  });
+
+  var elExpr = document.getElementById('display-expression');
+  var elValue = document.getElementById('display-value');
+  var elCount = document.getElementById('tape-count');
+  var elList = document.getElementById('tape-list');
+  var elNotice = document.getElementById('tape-empty-notice');
+  var elTotal = document.getElementById('tape-total');
+  var elTotalValue = document.getElementById('tape-total-value');
+  var elClear = document.getElementById('tape-clear');
+  var elEquals = keyButtons['Equals'];
+
+  function render(f) {
+    elExpr.textContent = f.expr === '' ? '\u00a0' : f.expr;
+    elValue.textContent = formatDecimal(f.value);
+    Array.prototype.forEach.call(document.querySelectorAll('.key'), function (btn) {
+      btn.classList.remove('key-pressed');
+    });
+    if (f.pressed) {
+      var btn = keyButtons[KEY_LABEL[f.pressed]];
+      if (btn) btn.classList.add('key-pressed');
+    }
+    if (elEquals) elEquals.disabled = f.loading;
+    elCount.textContent = f.count + ' entries';
+    elList.innerHTML = f.tape.map(function (e) {
+      return '<li class="tape-entry">'
+        + '<button type="button" class="tape-expression" title="Recall this calculation">' + e.expr + '</button>'
+        + '<span aria-hidden="true"> = </span>'
+        + '<button type="button" class="tape-result" title="Use this result">' + formatDecimal(e.result) + '</button>'
+        + '<time class="tape-time">' + e.time + '</time>'
+        + '</li>';
+    }).join('');
+    elNotice.style.display = f.count === 0 ? '' : 'none';
+    elTotal.disabled = f.count === 0;
+    elTotalValue.textContent = formatDecimal(f.total);
+    elClear.disabled = f.count === 0;
+  }
+
+  window.__frames = FRAMES;
+  window.__show = function (i) { render(FRAMES[i]); };
+  render(FRAMES[0]);
+})();
+</script>
+
+</body>
+</html>

@@ -31,6 +31,13 @@ computed in base 10 with Python's `decimal` module.
 | --- | --- | --- |
 | ![Desktop view](docs/screenshots/desktop-1280.png) | ![Tablet view](docs/screenshots/tablet-768.png) | ![Mobile view](docs/screenshots/mobile-390.png) |
 
+![Demo — typing 0.1 + 0.2 = 0.3, then 7 × 8 = 56](docs/screenshots/demo.gif)
+
+A scripted walkthrough of the calculator: typing `0.1 + 0.2 =` lands the
+exact `0.3` on the tape, then `7 × 8 = 56` (running total `56.3`). It is
+rendered from the app's real styles and markup — a replay, not a
+recording of the live app (see [Screenshots](#screenshots)).
+
 Two columns on desktop (calculator left, tape right); a single stacked
 column below 900 px. All three views show the same tape, seeded with
 `0.1 + 0.2 = 0.3`, `15% of 200 = 30`, `2 ^ 10 = 1,024` (total
@@ -437,16 +444,22 @@ and 1280×860; launching that Chromium requires the Hatch WebGL domain
 policy switches (`--hatch-webgl-allowed-domains-file` +
 `--hatch-webgl-allowed-domains-sha256`, see `docs/PLAN.md`).
 
-A short demo GIF of a real interaction (typing `0.1 + 0.2 =` and
-watching the exact `0.3` land on the tape) was attempted the same way,
-driving the live app over CDP — it could not be produced, because the
-same loopback block stops the browser from loading the running
-frontend. Screenshots of the live running app (and a GIF) can still be
-recorded on a machine with a working browser before submission — start
-the backend (`uvicorn app.main:app --port 8000` from `app/backend/`)
-and the frontend (`npm run dev` from `app/frontend/`, or
-`npm run preview` after `npm run build`), seed the tape with a few
-calculations, then screenshot at 1280×860, 768×1024 and 390×844.
+A demo GIF of the interaction (`docs/screenshots/demo.gif`, also in
+[Vistas](#vistas)) walks through typing `0.1 + 0.2 =` — the exact
+`0.3` landing on the tape — then `7 × 8 = 56` (running total `56.3`).
+It is a scripted walkthrough, not a recording of the live app: it is
+rendered from `docs/screenshots/demo.html`, which reuses the real
+`App.css` and the exact component markup plus a small replay script
+that drives the display, keys and tape frame by frame (the replay
+computes with exact decimals, mirroring the backend). A live recording
+could not be made in the development VM, because the same loopback
+block stops the browser from loading the running frontend.
+Screenshots and a GIF of the live running app can still be recorded on
+a machine with a working browser before submission — start the backend
+(`uvicorn app.main:app --port 8000` from `app/backend/`) and the
+frontend (`npm run dev` from `app/frontend/`, or `npm run preview`
+after `npm run build`), seed the tape with a few calculations, then
+screenshot at 1280×860, 768×1024 and 390×844.
 
 ## Layout
 

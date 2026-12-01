@@ -381,3 +381,39 @@ Screenshots section records this and how a GIF/live screenshots can be
 taken on a machine with a working browser. Backend 47 tests 100%
 coverage and frontend 95 tests 100% lines re-verified; production
 build recompiles. Nothing pushed to GitHub and nothing sent to Sezzle.
+
+## Prompt 8 — 2026-12-01 (demo GIF: scripted UI walkthrough)
+
+From: the developer (Merak), acting on Alioth's message after he
+reviewed the PR and asked whether the calculator was ready to send:
+
+> "ok pues dale, lo del gif dale. igual docker está de mas o como lo ves?"
+
+The ask (this prompt covers the GIF half): go ahead with the demo
+GIF. Build a scripted UI walkthrough from the real `App.css` and the
+exact component markup — the signature case `0.1 + 0.2 = 0.3`, then
+`7 × 8 = 56` — showing key presses, the running total updating and
+entries landing on the paper tape; capture frames with the same
+`file://` + playwright-core + VM Chromium route as the screenshots
+and stitch them into a GIF (~480–640 px wide, ~8–12 fps, ~6–10 s,
+under 5 MB, ideally under 2 MB); wire it into the README and
+CHANGELOG; log it as Prompt 8. Local files only — no push, no merge.
+
+What it produced: `docs/screenshots/demo.gif` (600×375, 10 fps, 69
+frames, 6.9 s, 85 KB) and its replay source
+`docs/screenshots/demo.html` — the preview's real CSS and markup
+plus a small JavaScript replay that performs the two calculations
+frame by frame through `window.__show(i)`, following the same state
+rules as `useCalculator` (fresh entry after `=`, pending operator,
+a loading frame while `=` awaits the backend) and computing with
+exact BigInt decimals, mirroring the backend's Decimal arithmetic.
+Captured with playwright-core (from the bun cache) driving the VM's
+Chromium over a `file://` URL at 960×600 with the Hatch WebGL policy
+switches; stitched with ffmpeg (palette generation, Bayer dithering).
+Three frames extracted from the finished GIF and viewed to verify the
+display, pressed keys and tape render correctly. The README's Vistas
+gallery embeds the GIF and its Screenshots section now says plainly
+that it is a scripted walkthrough rendered from the app's real styles
+and markup, not a live recording of the running app; the CHANGELOG
+0.1.0 entry lists it. Nothing pushed to GitHub, nothing merged,
+nothing sent to Sezzle.

@@ -41,6 +41,10 @@ First working version: the full take-home build, tested end to end.
   48 px tall at every width.
 - Screenshots of the three sizes in `docs/screenshots/`, embedded in
   the README.
+- Demo GIF (`docs/screenshots/demo.gif`, also embedded in the README)
+  walking through `0.1 + 0.2 = 0.3` and `7 × 8 = 56`, rendered from
+  the app's real styles and markup — a scripted walkthrough, not a
+  live recording (see the README's Screenshots section).
 - Documentation: build plan (`docs/PLAN.md`) with the SDLC phase map
   and APA 7 references, this changelog, and `PROMPTS.md` — the log of
   every AI prompt used, kept from the first prompt.
@@ -57,5 +61,6 @@ First working version: the full take-home build, tested end to end.
 - Docker packaging (one service per container, one
   `docker-compose.yml`, frontend served by nginx) — deferred; to be
   built and verified on the author's machine, per `docs/PLAN.md` §11.
-- Live-app screenshot retake (the screenshots in `docs/screenshots/`
-  come from a static render of the finished UI).
+- Live-app screenshot retake (the screenshots and demo GIF in
+  `docs/screenshots/` come from a static render of the finished UI;
+  a live recording can replace them).
