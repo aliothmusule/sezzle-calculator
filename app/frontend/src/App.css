@@ -1,0 +1,436 @@
+/* "Modern ledger" — a clean, paper-and-ink calculator (plan §9). */
+
+:root {
+  --paper: #f4f1ea;
+  --card: #ffffff;
+  --ink: #111827;
+  --ink-soft: #6b7280;
+  --display-expression: #9ca3af;
+  --display-digit: #f9fafb;
+  --tape-paper: #fffdf5;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --operator-key: #e9e5d8;
+  --operator-key-hover: #e0dac7;
+  --key-shadow:
+    5px 5px 10px rgba(17, 24, 39, 0.08),
+    -5px -5px 10px #ffffff;
+  --key-shadow-pressed:
+    inset 3px 3px 6px rgba(17, 24, 39, 0.1),
+    inset -3px -3px 6px #ffffff;
+  --key-shadow-accent:
+    5px 5px 10px rgba(79, 70, 229, 0.3),
+    -5px -5px 10px rgba(255, 255, 255, 0.7);
+  --key-shadow-accent-pressed:
+    inset 3px 3px 6px rgba(0, 0, 0, 0.2),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.25);
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --ok: #15803d;
+  --ok-bg: #f0fdf4;
+  --offline: #b91c1c;
+  --offline-bg: #fef2f2;
+  --checking: #6b7280;
+  --checking-bg: #f3f4f6;
+  --border: #e7e2d6;
+  --shadow: 0 10px 25px -12px rgba(17, 24, 39, 0.25);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.app {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+}
+
+.app-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.app-subtitle {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}
+
+.app-footer {
+  margin-top: 20px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* Status pill */
+.status-pill {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.status-online {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.status-offline {
+  color: var(--offline);
+  background: var(--offline-bg);
+}
+
+.status-checking {
+  color: var(--checking);
+  background: var(--checking-bg);
+}
+
+/* Two-column layout: calculator left, tape right (≥900px). */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 420px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 899px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Calculator card */
+.calculator-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 16px;
+}
+
+/* Display 1 */
+.display {
+  background: var(--ink);
+  border-radius: 8px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  min-height: 108px;
+}
+
+.display-expression {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  color: var(--display-expression);
+  min-height: 1.4em;
+  overflow-wrap: anywhere;
+}
+
+.display-value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  /* Scales down on narrow screens so long results stay readable. */
+  font-size: clamp(1.4rem, 7vw, 2.4rem);
+  line-height: 1.15;
+  color: var(--display-digit);
+  overflow-wrap: anywhere;
+}
+
+.display-error {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: #fca5a5;
+}
+
+/* Keypad — subtle neumorphism: the keys sit on the paper background
+   with soft dual shadows (light from the top-left, darker from the
+   bottom-right), so they look gently raised — 3D, but barely there.
+   Pressing a key swaps the shadows for inset ones, so it looks
+   pushed in. Palette, layout and the two displays are unchanged. */
+.keypad {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.keypad-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.keypad-utility {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.key {
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  font-family: var(--sans);
+  font-size: 1.25rem;
+  cursor: pointer;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--key-shadow);
+}
+
+.key:hover {
+  background: #efece2;
+}
+
+.key:active {
+  box-shadow: var(--key-shadow-pressed);
+}
+
+.key-digit {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.key-operator,
+.key-function {
+  background: var(--operator-key);
+}
+
+.key-operator:hover,
+.key-function:hover {
+  background: var(--operator-key-hover);
+}
+
+.key-equals {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: var(--key-shadow-accent);
+}
+
+.key-equals:hover {
+  background: var(--accent-hover);
+}
+
+.key-equals:active {
+  box-shadow: var(--key-shadow-accent-pressed);
+}
+
+.key-equals:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.key-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* Tape (Display 2) */
+.tape {
+  background: var(--tape-paper);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  max-height: 640px;
+}
+
+.tape-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tape-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.tape-count {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.tape-notice {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.tape-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tape-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #e5e0d0;
+}
+
+.tape-entry:last-child {
+  border-bottom: none;
+}
+
+.tape-expression,
+.tape-result {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tape-expression:hover,
+.tape-result:hover {
+  text-decoration: underline;
+}
+
+.tape-result {
+  font-weight: 700;
+}
+
+.tape-time {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.tape-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
+}
+
+/* The running total is a button: click it to copy the exact total. */
+.tape-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.tape-total:hover strong {
+  text-decoration: underline;
+}
+
+.tape-total:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tape-total:disabled:hover strong {
+  text-decoration: none;
+}
+
+.tape-total strong {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tape-total.copied strong {
+  color: var(--ok);
+  text-decoration: none;
+}
+
+.tape-copy-icon {
+  flex-shrink: 0;
+  color: var(--ink-soft);
+}
+
+.tape-clear {
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.tape-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Responsive: the layout stacks under 900px (see .layout above).
+   These rules keep small screens usable without changing the design:
+   - the header wraps instead of squeezing the status pill;
+   - the tape footer wraps so the Clear button drops below a long total;
+   - card/display padding shrinks slightly so the keypad keeps room;
+   - keys stay 48px tall at every width. */
+.app-header {
+  flex-wrap: wrap;
+}
+
+.tape-footer {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .app {
+    padding: 16px 12px 24px;
+  }
+
+  .app-header h1 {
+    font-size: 1.35rem;
+  }
+
+  .calculator-card {
+    padding: 12px;
+  }
+
+  .display {
+    padding: 12px 14px;
+    min-height: 96px;
+  }
+
+  .key {
+    font-size: 1.15rem;
+  }
+}
