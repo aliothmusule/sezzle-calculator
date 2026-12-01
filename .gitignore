@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+*.log
+
+# Env
+.env
+.env.local
+
+# Runtime data (history tape) — the file is created at runtime, never committed
+app/backend/data/*.jsonl
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

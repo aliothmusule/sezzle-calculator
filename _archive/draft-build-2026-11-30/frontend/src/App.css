@@ -1,0 +1,162 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1a1a1a;
+  background: #f4f5f7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.calculator {
+  width: 100%;
+  max-width: 480px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  padding: 1.5rem;
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.6rem;
+}
+
+.status {
+  margin: 0 0 1.25rem;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.field input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font-size: 1.1rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.field input:disabled {
+  background: #f0f0f0;
+  color: #888;
+}
+
+.operations {
+  border: none;
+  padding: 0;
+  margin: 0 0 1.25rem;
+}
+
+.operations legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.operation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.operation-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.6rem 0.25rem;
+  font: inherit;
+  background: #f0f2f5;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.operation-grid button.selected {
+  background: #dbeafe;
+  border-color: #2563eb;
+}
+
+.operation-grid .symbol {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.operation-grid .op-label {
+  font-size: 0.7rem;
+  color: #555;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.actions button {
+  flex: 1;
+  padding: 0.75rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.actions button:disabled {
+  background: #93c5fd;
+  cursor: wait;
+}
+
+.actions button.secondary {
+  flex: 0 0 auto;
+  color: #1a1a1a;
+  background: #e5e7eb;
+}
+
+.error {
+  margin: 1rem 0 0;
+  padding: 0.75rem;
+  color: #991b1b;
+  background: #fee2e2;
+  border-radius: 8px;
+}
+
+.result {
+  margin: 1rem 0 0;
+  padding: 0.75rem;
+  font-size: 1.25rem;
+  background: #dcfce7;
+  border-radius: 8px;
+}
+
+.footnote {
+  margin: 1.25rem 0 0;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+@media (max-width: 420px) {
+  .operation-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
